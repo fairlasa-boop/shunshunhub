@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MemeHub Parody Generator</title>
+    <style>
+        /* --- 基础样式 (黑橙配色) --- */
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: Arial, Helvetica, sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* 可编辑区域的提示效果 */
+        [contenteditable="true"]:hover {
+            outline: 1px dashed #ff9900;
+            background-color: rgba(255, 153, 0, 0.1);
+            cursor: text;
+        }
+        img:hover {
+            opacity: 0.8;
+            cursor: pointer;
+            outline: 2px solid #ff9900;
+        }
+
+        /* 顶部导航 */
+        .header {
+            background-color: #000;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #222;
+        }
+        
+        .logo { font-size: 26px; font-weight: bold; margin-right: 30px; letter-spacing: -1px; user-select: none; }
+        .logo span:first-child { color: #fff; }
+        .logo span:last-child { background: #ff9900; color: #000; padding: 2px 6px; border-radius: 4px; margin-left: 2px; }
+
+        .search-bar { flex-grow: 1; max-width: 600px; display: flex; }
+        .search-input { width: 100%; background: #333; border: none; padding: 10px; color: #fff; }
+        .search-btn { background: #ff9900; border: none; padding: 0 20px; cursor: pointer; font-weight: bold; }
+
+        /* 主布局 */
+        .container {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 20px;
+            display: flex;
+            gap: 20px;
+        }
+        .main-col { flex: 7; }
+        .side-col { flex: 3; }
+
+        /* 视频主图区域 */
+        .video-player {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #111;
+            margin-bottom: 15px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        .video-player img { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* 视频信息 */
+        .video-title { font-size: 22px; margin: 10px 0; font-weight: normal; }
+        .video-meta { display: flex; justify-content: space-between; color: #888; font-size: 14px; padding-bottom: 15px; border-bottom: 1px solid #222; }
+        
+        .action-btns button {
+            background: none;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: 10px;
+        }
+        .action-btns button i { color: #ff9900; font-style: normal; }
+
+        /* 用户栏 */
+        .user-row { display: flex; align-items: center; margin: 15px 0; }
+        .avatar { width: 45px; height: 45px; background: #333; border-radius: 50%; overflow: hidden; margin-right: 15px; }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .sub-btn { margin-left: auto; background: #ff9900; border: none; padding: 8px 15px; font-weight: bold; cursor: pointer; }
+
+        /* 评论区 */
+        .comments-section { margin-top: 30px; }
+        .comment-item { display: flex; margin-bottom: 20px; border-bottom: 1px solid #1a1a1a; padding-bottom: 15px; position: relative; }
+        .c-info { flex: 1; }
+        .c-user { color: #ff9900; font-weight: bold; font-size: 14px; text-decoration: none; margin-right: 10px; }
+        .c-time { color: #666; font-size: 12px; }
+        .c-text { margin-top: 6px; font-size: 14px; line-height: 1.4; color: #ddd; }
+        
+        /* 侧边栏推荐 */
+        .side-item { display: flex; gap: 10px; margin-bottom: 15px; }
+        .side-thumb { width: 140px; height: 80px; background: #222; position: relative; overflow: hidden; flex-shrink: 0; }
+        .side-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .side-info h4 { margin: 0; font-size: 14px; line-height: 1.2; margin-bottom: 5px; }
+        .side-info p { margin: 0; color: #666; font-size: 12px; }
+
+        /* 工具栏 (截图时请隐藏) */
+        .toolbar {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #222;
+            padding: 10px;
+            border: 1px solid #444;
+            border-radius: 8px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+        .tool-btn {
+            background: #ff9900;
+            border: none;
+            color: #000;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+        .hidden-file-input { display: none; }
+
+        /* 打印/截图优化 */
+        @media print {
+            .toolbar { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <input type="file" id="fileInput" class="hidden-file-input" accept="image/*">
+
+    <div class="header">
+        <div class="logo">
+            <span contenteditable="true">Meme</span><span contenteditable="true">Hub</span>
+        </div>
+        <div class="search-bar">
+            <input type="text" class="search-input" value="这里输入搜索栏文字..." />
+            <button class="search-btn">🔍</button>
+        </div>
+        <div style="margin-left: 20px; font-size: 14px;">
+            <span contenteditable="true">Log In</span> | <span contenteditable="true" style="color:#ff9900">Sign Up</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="main-col">
+            
+            <div class="video-player">
+                <img src="https://via.placeholder.com/800x450/111/555?text=Click+To+Upload+Image" alt="Cover" id="mainVideoImg">
+            </div>
+
+            <h1 class="video-title" contenteditable="true">【AU】高冷师尊被迫送外卖：关于宗门破产这件事</h1>
+
+            <div class="video-meta">
+                <div>
+                    <span contenteditable="true">1,145,140 次观看</span> • 
+                    <span contenteditable="true">99% 好评</span>
+                </div>
+                <div class="action-btns">
+                    <button><i contenteditable="false">👍</i> <span contenteditable="true">12k</span></button>
+                    <button><i contenteditable="false">👎</i> <span contenteditable="true">0</span></button>
+                    <button><i contenteditable="false">❤️</i> <span contenteditable="true">收藏</span></button>
+                </div>
+            </div>
+
+            <div class="user-row">
+                <div class="avatar">
+                    <img src="https://via.placeholder.com/100/333/fff?text=User" alt="Avatar">
+                </div>
+                <div>
+                    <div style="font-weight:bold; font-size:15px;" contenteditable="true">某不知名UP主</div>
+                    <div style="font-size:12px; color:#888;" contenteditable="true">20M 订阅者</div>
+                </div>
+                <button class="sub-btn" contenteditable="true">订阅 Subscribe</button>
+            </div>
+
+            <div class="comments-section" id="commentList">
+                <div style="margin-bottom: 20px; font-size: 18px;">
+                    评论 (<span contenteditable="true">3</span>)
+                </div>
+
+                <div class="comment-item">
+                    <div class="avatar"><img src="https://via.placeholder.com/100/444/fff?text=A" alt="Avatar"></div>
+                    <div class="c-info">
+                        <div>
+                            <span class="c-user" contenteditable="true">热心市民</span>
+                            <span class="c-time" contenteditable="true">2小时前</span>
+                        </div>
+                        <div class="c-text" contenteditable="true">
+                            笑死我了，这个外卖服配色居然很合适？？建议原地出道。
+                        </div>
+                        <div style="margin-top:5px; font-size:12px; color:#666;">
+                            <span contenteditable="true">回复</span> • <span contenteditable="true">👍 233</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="comment-item">
+                    <div class="avatar"><img src="https://via.placeholder.com/100/222/fff?text=B" alt="Avatar"></div>
+                    <div class="c-info">
+                        <div>
+                            <span class="c-user" contenteditable="true">榜一大哥</span>
+                            <span class="c-time" contenteditable="true">5小时前</span>
+                        </div>
+                        <div class="c-text" contenteditable="true">
+                            这就是所谓的反差萌吗？多来点，孩子爱看。
+                        </div>
+                        <div style="margin-top:5px; font-size:12px; color:#666;">
+                            <span contenteditable="true">回复</span> • <span contenteditable="true">👍 108</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="side-col">
+            <h4 style="margin-top:0; margin-bottom:15px;" contenteditable="true">相关推荐</h4>
+
+            <div class="side-item">
+                <div class="side-thumb"><img src="https://via.placeholder.com/200/222/555?text=Img" alt="thumb"></div>
+                <div class="side-info">
+                    <h4 contenteditable="true">保安日记：今天抓到一个翻墙的...</h4>
+                    <p contenteditable="true">保安大队 • 1M 观看</p>
+                </div>
+            </div>
+
+            <div class="side-item">
+                <div class="side-thumb"><img src="https://via.placeholder.com/200/111/555?text=Img" alt="thumb"></div>
+                <div class="side-info">
+                    <h4 contenteditable="true">当霸道总裁去摆地摊...</h4>
+                    <p contenteditable="true">创业实录 • 500k 观看</p>
+                </div>
+            </div>
+
+             <div class="side-item">
+                <div class="side-thumb"><img src="https://via.placeholder.com/200/333/555?text=Img" alt="thumb"></div>
+                <div class="side-info">
+                    <h4 contenteditable="true">全网通缉这个偷外卖的贼</h4>
+                    <p contenteditable="true">法治在线 • 90k 观看</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="toolbar" id="toolbar">
+        <button class="tool-btn" onclick="addComment()">➕ 添加评论</button>
+        <button class="tool-btn" style="background:#fff;" onclick="togglePreview()">👁️ 预览/截图模式</button>
+    </div>
+
+    <script>
+        // --- 图片替换逻辑 ---
+        let currentImgElement = null;
+        const fileInput = document.getElementById('fileInput');
+
+        // 为所有图片添加点击事件
+        document.addEventListener('click', function(e) {
+            // 只有在非预览模式下，点击图片才触发上传
+            if (e.target.tagName === 'IMG' && !document.body.classList.contains('preview-mode')) {
+                currentImgElement = e.target;
+                fileInput.click();
+            }
+        });
+
+        // 处理文件选择
+        fileInput.addEventListener('change', function(e) {
+            if (this.files && this.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    if (currentImgElement) {
+                        currentImgElement.src = e.target.result;
+                    }
+                };
+                reader.readAsDataURL(this.files[0]);
+                // 重置input，允许重复选择同一文件
+                this.value = ''; 
+            }
+        });
+
+        // --- 添加评论逻辑 ---
+        function addComment() {
+            const commentList = document.getElementById('commentList');
+            const newComment = document.createElement('div');
+            newComment.className = 'comment-item';
+            newComment.innerHTML = `
+                <div class="avatar"><img src="https://via.placeholder.com/100/333/fff?text=New" alt="Avatar"></div>
+                <div class="c-info">
+                    <div>
+                        <span class="c-user" contenteditable="true">新用户名</span>
+                        <span class="c-time" contenteditable="true">刚刚</span>
+                    </div>
+                    <div class="c-text" contenteditable="true">
+                        点击这里修改评论内容...
+                    </div>
+                    <div style="margin-top:5px; font-size:12px; color:#666;">
+                        <span contenteditable="true">回复</span> • <span contenteditable="true">👍 0</span>
+                    </div>
+                </div>
+            `;
+            commentList.appendChild(newComment);
+        }
+
+        // --- 预览模式逻辑 ---
+        function togglePreview() {
+            const body = document.body;
+            const btn = document.querySelector('#toolbar button:last-child');
+            
+            if (body.classList.contains('preview-mode')) {
+                body.classList.remove('preview-mode');
+                // 恢复所有可编辑属性
+                document.querySelectorAll('[data-editable-cache]').forEach(el => {
+                    el.contentEditable = "true";
+                });
+                btn.textContent = "👁️ 预览/截图模式";
+                document.getElementById('toolbar').style.opacity = '1';
+                // 恢复hover提示
+                document.querySelectorAll('img').forEach(img => img.style.pointerEvents = 'auto');
+            } else {
+                body.classList.add('preview-mode');
+                // 临时移除可编辑属性，去除虚线框
+                document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+                    el.setAttribute('data-editable-cache', 'true');
+                    el.contentEditable = "false";
+                });
+                btn.textContent = "✏️ 返回编辑模式";
+                // 提示用户如何截图
+                alert("已进入预览模式！虚线框已隐藏，可以截图了。\n截图完成后点击右下角按钮返回编辑。");
+            }
+        }
+    </script>
+</body>
+</html>
